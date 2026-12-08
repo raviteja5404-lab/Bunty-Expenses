@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#145c48">
+<meta name="description" content="Offline monthly expense tracker with multiple daily expenses and automatic carry forward.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Smart Expense Manager</title>
+<style>
+:root{color-scheme:light;--bg:#f3f6f4;--card:#fff;--ink:#182821;--muted:#66766e;--line:#dce6df;--green:#16845c;--red:#c34d4d;--soft:#e8f4ed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#145c48;color:white;padding:20px max(16px,calc((100% - 1050px)/2));padding-top:calc(18px + env(safe-area-inset-top));}
+header h1{font-size:22px;margin:0 0 4px}header p{margin:0;color:#d2e9dd;font-size:13px}
+main{max-width:1050px;margin:auto;padding:14px 12px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:15px;margin-bottom:12px;box-shadow:0 2px 8px #1b49300a}
+h2{font-size:16px;margin:0 0 12px}.muted,.small{color:var(--muted)}.small{font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{font-size:12px;color:var(--muted);display:block}input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fbfdfb;color:var(--ink);font:inherit;margin-top:5px;min-width:0}
+.metric{font-size:clamp(19px,4vw,26px);font-weight:750;overflow-wrap:anywhere;margin-top:5px}.green{color:var(--green)}.red{color:var(--red)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.progress{height:9px;border-radius:10px;background:#e9efeb;overflow:hidden}.bar{height:100%;background:var(--green);width:0}
+button{border:0;border-radius:9px;padding:10px 13px;font-weight:650;font-size:13px;cursor:pointer}.primary{background:#145c48;color:white}.secondary{background:#eef3ef;color:#244b3c;border:1px solid var(--line)}.danger{color:var(--red)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.day{background:white;border:1px solid var(--line);border-radius:13px;padding:12px;min-width:0}.day.saved{border-left:4px solid var(--green)}.day.over{border-left:4px solid var(--red)}
+.expense{display:grid;grid-template-columns:minmax(0,1fr) 88px 28px;gap:5px;margin-bottom:7px;align-items:center}.expense input,.expense select{font-size:12px;padding:8px}.expense .desc{grid-column:1/3}
+.actions{display:flex;gap:7px}.actions button{flex:1}.tag{font-size:11px;color:var(--muted);background:#f0f4f1;border-radius:20px;padding:4px 8px}
+.report-item{margin:12px 0}.report-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+footer{max-width:1050px;margin:auto;padding:0 14px 30px;color:var(--muted);font-size:11px}
+@media(min-width:700px){.days{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:370px){.days{grid-template-columns:1fr}.grid{gap:7px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<header><h1>💰 Smart Expense Manager</h1><p>Multiple daily expenses · Automatic carry forward · Offline ready</p></header>
+<main>
+<section class="card">
+<h2>Monthly Budget Settings</h2>
+<div class="grid">
+<label>Monthly Budget (₹)<input id="budget" type="number" min="0" step=".01" value="5000"></label>
+<label>Days in month<select id="days"><option>28</option><option>29</option><option selected>30</option><option>31</option></select></label>
+<label>Month<select id="month"></select></label>
+<label>Year<input id="year" type="number" min="2000" max="2100"></label>
+</div>
+<div class="row" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px"><span class="small">Base daily budget</span><b id="base">₹166.67</b></div>
+</section>
+<section class="grid">
+<div class="card"><div class="small">Monthly Budget</div><div class="metric" id="totalBudget">₹5,000.00</div></div>
+<div class="card"><div class="small">Total Spent</div><div class="metric" id="spent">₹0.00</div></div>
+<div class="card"><div class="small">Remaining Balance</div><div class="metric green" id="balance">₹5,000.00</div></div>
+<div class="card"><div class="small">Savings / Unspent</div><div class="metric green" id="savings">₹0.00</div></div>
+<div class="card"><div class="small">Days Completed</div><div class="metric" id="completed">0 / 30</div></div>
+<div class="card"><div class="small">Next Available Limit</div><div class="metric" id="available">₹166.66</div></div>
+</section>
+<section class="card">
+<div class="row"><b>Monthly budget usage</b><b id="pct">0%</b></div><div class="progress" style="margin:10px 0"><div class="bar" id="bar"></div></div>
+<div class="row small"><span id="spentlabel">₹0.00 spent</span><span id="budgetlabel">₹5,000.00</span></div><p class="small" id="note">Unused money carries forward automatically.</p>
+</section>
+<section class="card">
+<div class="row"><h2 style="margin:0">Daily Expense Entries</h2><span class="small" id="saveStatus">Auto-save</span></div>
+<div class="filters"><button class="secondary" data-filter="all">All days</button><button class="secondary" data-filter="pending">Pending</button><button class="secondary" data-filter="done">Completed</button></div>
+<p class="small">Add as many expense rows as needed for each day. Save the day when finished. Leave future days blank.</p>
+</section>
+<section id="daily" class="days"></section>
+<section class="card"><h2>Category-wise Monthly Report</h2><div id="categories"><span class="small">No expenses recorded.</span></div></section>
+<section class="card"><div class="row"><div><b>Data management</b><div class="small">Saved on this device in this browser/app.</div></div><button id="reset" class="secondary danger">Reset month</button></div><div class="small" style="margin-top:10px">For backup, use the export button below. Data is stored locally and is not synced to the cloud.</div><div class="actions" style="margin-top:10px"><button id="export" class="secondary">Export backup</button><button id="import" class="secondary">Import backup</button><input id="file" type="file" accept="application/json" hidden></div></section>
+</main>
+<footer>Carry forward = available budget − total daily expenses. Blank days remain pending. Calculations use paise precision. Negative carry-forward reduces the next completed day's available limit.</footer>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const cats=['Food','Petrol','Tea / Coffee','Shopping','Travel','Groceries','Electricity / Bills','Entertainment','Medical','Mobile / Internet','Personal Care','Household','Other'];
+const now=new Date();months.forEach((m,i)=>{let o=document.createElement('option');o.value=i;o.textContent=m;$('month').append(o)});
+let data={budget:500000,days:30,month:now.getMonth(),year:now.getFullYear(),entries:{}},filter='all';
+$('month').value=data.month;$('year').value=data.year;
+const key=()=>`smartExpense_${data.year}_${data.month}`, cents=n=>Math.round((Number(n)||0)*100), money=n=>'₹'+(n/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function load(){try{let x=JSON.parse(localStorage.getItem(key()));if(x){data={...data,...x,entries:x.entries||{}};Object.values(data.entries).forEach(e=>{if(e.done&&!Array.isArray(e.items))e.items=[{category:e.category||'Other',amount:Number(e.amount)||0,note:e.note||''}]})}}catch(e){}; $('budget').value=data.budget/100;$('days').value=data.days;$('month').value=data.month;$('year').value=data.year}
+function save(){try{localStorage.setItem(key(),JSON.stringify(data));$('saveStatus').textContent='✓ Saved'}catch(e){$('saveStatus').textContent='Save failed'}}
+function calc(){let base=Math.floor(Math.max(0,data.budget)/data.days),carry=0,spent=0,completed=0,categories={},rows=[];
+for(let d=1;d<=data.days;d++){let e=data.entries[d],done=!!(e&&e.done),items=done?(e.items||[]):[],total=items.reduce((s,x)=>s+Math.max(0,cents(x.amount)),0),available=base+carry,next=done?available-total:carry;
+if(done){completed++;spent+=total;items.forEach(x=>categories[x.category]=(categories[x.category]||0)+Math.max(0,cents(x.amount)))}
+rows.push({d,done,items,total,available,previous:carry,next});if(done)carry=next}
+return {base,carry,spent,completed,categories,rows,balance:data.budget-spent}}
+function render(){let c=calc();$('base').textContent=money(c.base);$('totalBudget').textContent=money(data.budget);$('spent').textContent=money(c.spent);$('balance').textContent=money(c.balance);$('balance').className='metric '+(c.balance>=0?'green':'red');$('savings').textContent=money(Math.max(0,c.balance));$('completed').textContent=`${c.completed} / ${data.days}`;$('available').textContent=money(c.rows.find(r=>!r.done)?.available??c.carry);
+let p=data.budget?100*c.spent/data.budget:0;$('pct').textContent=p.toFixed(1)+'%';$('bar').style.width=Math.min(100,p)+'%';$('bar').style.background=p>100?'var(--red)':'var(--green)';$('spentlabel').textContent=money(c.spent)+' spent';$('budgetlabel').textContent=money(data.budget);$('note').textContent=c.balance<0?'Monthly budget exceeded by '+money(-c.balance):money(c.balance)+' remains in your monthly budget.';
+let daily=$('daily');daily.innerHTML='';
+c.rows.forEach(r=>{if(filter==='done'&&!r.done||filter==='pending'&&r.done)return;let date=new Date(data.year,data.month,r.d).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}),card=document.createElement('article');card.className='day '+(r.done?(r.next<0?'over':'saved'):'');
+card.innerHTML=`<div class="row" style="margin-bottom:12px"><div><b>Day ${r.d}</b><div class="small">${date}</div></div><span class="tag">${r.done?'✓ Completed':'Pending'}</span></div><div class="grid" style="margin-bottom:12px"><div><div class="small">Available</div><b>${money(r.available)}</b></div><div><div class="small">Previous carry</div><b class="${r.previous<0?'red':'green'}">${money(r.previous)}</b></div></div><div class="small" style="margin-bottom:7px">EXPENSE ITEMS</div><div class="items"></div><button class="secondary add" style="width:100%;margin:2px 0 12px">＋ Add expense</button><div class="row" style="border-top:1px solid var(--line);padding-top:10px"><span class="small">Total spent</span><b class="sum">${money(r.total)}</b></div><div class="row" style="margin:8px 0 12px"><span class="small">Carry to next day</span><b class="carry ${r.next<0?'red':'green'}">${r.done?money(r.next):'Pending'}</b></div><div class="actions"><button class="primary saveDay">${r.done?'Update day':'Save day'}</button>${r.done?'<button class="secondary undo">Undo</button>':''}</div>`;
+let list=card.querySelector('.items');
+function add(x={category:'Food',amount:'',note:''}){let row=document.createElement('div');row.className='expense';let sel=document.createElement('select');sel.className='cat';cats.forEach(v=>{let o=document.createElement('option');o.value=v;o.textContent=v;sel.append(o)});sel.value=cats.includes(x.category)?x.category:'Other';let amt=document.createElement('input');amt.type='number';amt.min='0';amt.step='.01';amt.placeholder='₹ amount';amt.value=x.amount??'';let del=document.createElement('button');del.textContent='×';del.title='Remove expense';let desc=document.createElement('input');desc.className='desc';desc.placeholder='Description (optional)';desc.value=x.note||'';row.append(sel,amt,del,desc,document.createElement('span'));list.append(row);del.onclick=()=>{row.remove();updateSum()};amt.oninput=updateSum}
+function updateSum(){let total=0;list.querySelectorAll('.expense input[type=number]').forEach(i=>total+=cents(i.value));card.querySelector('.sum').textContent=money(total)}
+if(r.done&&r.items.length)r.items.forEach(add);else add();updateSum();card.querySelector('.add').onclick=()=>add();
+card.querySelector('.saveDay').onclick=()=>{let items=[],valid=true;list.querySelectorAll('.expense').forEach(row=>{let a=row.querySelector('input[type=number]').value;if(a.trim()===''||!Number.isFinite(Number(a))||Number(a)<0){valid=false;return}items.push({category:row.querySelector('select').value,amount:Math.round(Number(a)*100)/100,note:row.querySelector('.desc').value})});if(!valid){alert('Enter an amount for every row or remove the unused row.');return}data.entries[r.d]={done:true,items};save();render()};
+let undo=card.querySelector('.undo');if(undo)undo.onclick=()=>{delete data.entries[r.d];save();render()};daily.append(card)});
+if(!daily.children.length)daily.innerHTML='<p class="small">No days to display.</p>';
+let report=$('categories');report.innerHTML='';let items=Object.entries(c.categories).sort((a,b)=>b[1]-a[1]);if(!items.length)report.textContent='No expenses recorded.';
+items.forEach(([name,val])=>{let p=c.spent?100*val/c.spent:0,el=document.createElement('div');el.className='report-item';let head=document.createElement('div');head.className='report-head';let n=document.createElement('span');n.textContent=name;let v=document.createElement('b');v.textContent=money(val);head.append(n,v);let track=document.createElement('div');track.className='progress';let bar=document.createElement('div');bar.className='bar';bar.style.width=p+'%';track.append(bar);let sub=document.createElement('div');sub.className='small';sub.style.textAlign='right';sub.textContent=p.toFixed(1)+'%';el.append(head,track,sub);report.append(el)})}
+function settings(){let b=Number($('budget').value),d=Number($('days').value),m=Number($('month').value),y=Number($('year').value);if(!Number.isFinite(b)||b<0||!Number.isInteger(y)||y<2000||y>2100){alert('Enter a valid budget and year.');load();return}if(m!==data.month||y!==data.year){save();data={budget:cents(b),days:d,month:m,year:y,entries:{}};load();render();return}data.budget=cents(b);data.days=d;Object.keys(data.entries).forEach(k=>{if(Number(k)>d)delete data.entries[k]});save();render()}
+['budget','days','month','year'].forEach(id=>$(id).addEventListener('change',settings));
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;render()});
+$('reset').onclick=()=>{if(confirm(`Delete all entries for ${months[data.month]} ${data.year}?`)){data.entries={};save();render()}};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify({version:1,data},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`expense-backup-${data.year}-${data.month+1}.json`;a.click();URL.revokeObjectURL(url)};
+$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text()),d=obj.data;if(!d||!d.entries)throw Error();let k=`smartExpense_${d.year}_${d.month}`;localStorage.setItem(k,JSON.stringify(d));if(d.year===data.year&&d.month===data.month)load();render();alert('Backup imported.')}catch(err){alert('Invalid backup file.')}};
+load();render();
+if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script>
+</body></html>
